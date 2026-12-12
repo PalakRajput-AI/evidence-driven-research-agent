@@ -1,12 +1,11 @@
+import tempfile
+from pathlib import Path
 
 import streamlit as st
 
 from app.research import answer_research_question
+from app.pdf_generator import generate_research_pdf
 
-
-# --------------------------------------------------
-# 1. PAGE CONFIGURATION
-# --------------------------------------------------
 
 st.set_page_config(
     page_title="ResearchIQ | AI Research Assistant",
@@ -16,401 +15,280 @@ st.set_page_config(
 
 
 # --------------------------------------------------
-# 2. CUSTOM CSS
+# 1. STYLE
 # --------------------------------------------------
 
 st.markdown("""
 <style>
+    .block-container { max-width: 1050px; padding-top: 3.5rem; }
 
-    .main-title {
-        font-size: 42px;
-        font-weight: 800;
-        color: #243B70;
-        margin-bottom: 0;
+    .hero {
+        background: linear-gradient(120deg, #1e3a8a, #4f46e5 60%, #7c3aed);
+        border-radius: 18px;
+        padding: 34px 38px;
+        margin-bottom: 26px;
+    }
+    .hero h1 { color: #fff; font-size: 40px; margin: 0; padding: 0; }
+    .hero p { color: #e0e7ff; font-size: 17px; margin: 8px 0 0 0; }
+
+    div[data-testid="stMetric"] {
+        border: 1px solid rgba(100, 116, 139, 0.25);
+        border-radius: 14px;
+        padding: 16px 18px;
+        background: rgba(99, 102, 241, 0.06);
     }
 
-    .subtitle {
-        font-size: 17px;
-        color: #64748b;
-        margin-top: 5px;
-    }
-
-    .section-heading {
-        color: #243B70;
-        font-weight: 700;
-    }
-
-    .small-note {
-        color: #64748b;
-        font-size: 14px;
-    }
-
-    div.stButton > button {
-        border-radius: 8px;
+    div.stButton > button, div.stDownloadButton > button {
+        border-radius: 10px;
         font-weight: 600;
-        padding: 10px 22px;
     }
 
+    button[kind="primary"], button[data-testid="stBaseButton-primary"] {
+        background: #4f46e5 !important;
+        border-color: #4f46e5 !important;
+        color: #fff !important;
+    }
+
+    [data-testid="stTab"][aria-selected="true"],
+    [data-testid="stTab"][aria-selected="true"] * { color: #4f46e5 !important; }
+    div[data-baseweb="tab-highlight"],
+    .react-aria-SelectionIndicator { background-color: #4f46e5 !important; }
+
+    [data-testid="stProgressBarTrack"] > div {
+        background-color: #4f46e5 !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
 
+STATUS_ICONS = {
+    "SUPPORTED": "✅",
+    "PARTIALLY SUPPORTED": "🟡",
+    "CONTRADICTED": "❌",
+    "INSUFFICIENT EVIDENCE": "⚪"
+}
+
+# Button label: full question
+EXAMPLES = {
+    "🎓 AI in education":
+        "Applications of Generative AI in education",
+    "🩺 AI in healthcare":
+        "How does AI help in early disease detection?",
+    "🏠 Remote vs office work":
+        "Is remote work more productive than office work?"
+}
+
+
+def use_example(text):
+    st.session_state["question"] = text
+
+
+def make_pdf(question, report, verification):
+    with tempfile.TemporaryDirectory() as temp_dir:
+        pdf_path = Path(temp_dir) / "report.pdf"
+        generate_research_pdf(
+            question=question,
+            report=report,
+            verification=verification or {},
+            filename=str(pdf_path)
+        )
+        return pdf_path.read_bytes()
+
+
 # --------------------------------------------------
-# 3. SIDEBAR
+# 2. SIDEBAR
 # --------------------------------------------------
 
 with st.sidebar:
 
     st.title("🔍 ResearchIQ")
-
     st.caption("AI-Powered Research Assistant")
-
-    st.divider()
-
-    st.subheader("About ResearchIQ")
-
-    st.write(
-        "ResearchIQ transforms research questions into "
-        "structured reports using web search, AI analysis "
-        "and evidence-based verification."
-    )
-
     st.divider()
 
     st.subheader("How it works")
-
-    st.write("1. 🔎 Search relevant web sources")
-    st.write("2. 🤖 Generate a research report")
-    st.write("3. 📋 Extract important factual claims")
-    st.write("4. ✅ Validate evidence and source URLs")
-    st.write("5. 📊 Calculate an evidence validation score")
+    st.markdown(
+        "1. 🔎 Search the web\n"
+        "2. 🤖 Write a report\n"
+        "3. 📋 List the key claims\n"
+        "4. ✅ Find evidence for each\n"
+        "5. 📊 Score the support"
+    )
 
     st.divider()
-
-    st.caption("Powered by Groq AI and Tavily Search")
-
-
-# --------------------------------------------------
-# 4. MAIN HEADER
-# --------------------------------------------------
-
-st.markdown(
-    '<p class="main-title">ResearchIQ</p>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    '<p class="subtitle">'
-    'Evidence-Driven AI Research & Verification System'
-    '</p>',
-    unsafe_allow_html=True
-)
-
-st.write(
-    "Turn research questions into structured insights "
-    "with traceable sources and claim-level evidence checks."
-)
-
-st.divider()
+    st.caption("Powered by Groq and Tavily")
 
 
 # --------------------------------------------------
-# 5. RESEARCH INPUT SECTION
+# 3. HEADER AND INPUT
 # --------------------------------------------------
 
 st.markdown(
-    '<h2 class="section-heading">Start Your Research</h2>',
+    '<div class="hero"><h1>ResearchIQ</h1>'
+    '<p>Ask a question. Get a report with evidence you can check.</p></div>',
     unsafe_allow_html=True
 )
 
-st.caption(
-    "Enter a topic or question to begin your AI-powered research."
+question = st.text_area(
+    "What would you like to research?",
+    key="question",
+    placeholder="Type your research question here...",
+    height=100
 )
 
-with st.container(border=True):
+st.caption("Or try an example:")
 
-    st.subheader("What would you like to research?")
-
-    question = st.text_area(
-        "Research question",
-        placeholder=(
-            "Example: Applications of Artificial Intelligence "
-            "in Healthcare: Benefits, Challenges and Future Scope"
-        ),
-        height=120,
-        label_visibility="collapsed"
-    )
-
-    st.caption(
-        "Tip: Specific questions generally produce more focused results."
-    )
-
-    start_research = st.button(
-        "🔍 Start Research",
-        type="primary",
+for column, (label, text) in zip(st.columns(len(EXAMPLES)), EXAMPLES.items()):
+    column.button(
+        label,
+        on_click=use_example,
+        args=(text,),
         use_container_width=True
     )
 
+start = st.button(
+    "🔍 Start Research", type="primary", use_container_width=True
+)
+
 
 # --------------------------------------------------
-# 6. START RESEARCH WORKFLOW
+# 4. RUN RESEARCH (result is kept between clicks)
 # --------------------------------------------------
 
-if start_research:
+if start:
+
+    st.session_state.pop("result", None)
 
     if not question.strip():
-
         st.warning("Please enter a research question.")
 
     else:
-
         try:
-
-            with st.spinner(
-                "ResearchIQ is searching, analyzing and verifying sources..."
-            ):
-
+            with st.spinner("Searching, writing and checking evidence..."):
                 report, verification = answer_research_question(
                     question.strip()
                 )
-
-            st.success("Research completed successfully!")
-
-            # ------------------------------------------
-            # 7. RESEARCH REPORT
-            # ------------------------------------------
-
-            st.divider()
-
-            st.header("📄 Research Report")
-
-            # Clean literal HTML break tags from model output
-            clean_report = (
-                report.replace("<br>", " · ")
-                .replace("<br/>", " · ")
-                .replace("<br />", " · ")
-            )
-
-            st.markdown(clean_report)
-
-            # Download report as text
-            st.download_button(
-                label="⬇️ Download Research Report",
-                data=report,
-                file_name="researchiq_report.txt",
-                mime="text/plain"
-            )
-
-            # ------------------------------------------
-            # 8. EVIDENCE VERIFICATION
-            # ------------------------------------------
-
-            if verification is not None:
-
-                st.divider()
-
-                st.header("🔎 Evidence Verification")
-
-                claims = verification.get("claims", [])
-
-                # Count statuses directly from claim results
-                status_counts = {
-                    "SUPPORTED": 0,
-                    "PARTIALLY SUPPORTED": 0,
-                    "CONTRADICTED": 0,
-                    "INSUFFICIENT EVIDENCE": 0
-                }
-
-                for claim in claims:
-
-                    status = claim.get("status", "").upper()
-
-                    if status in status_counts:
-                        status_counts[status] += 1
-
-                total_claims = len(claims)
-
-                # Calculate validated claims using Python checks
-                validated_claims = sum(
-                    1
-                    for claim in claims
-                    if claim.get("evidence_valid") is True
-                    and claim.get("source_url_valid") is True
-                )
-
-                quality_score = (
-                    round((validated_claims / total_claims) * 100, 2)
-                    if total_claims > 0
-                    else 0
-                )
-
-                # --------------------------------------
-                # 9. QUALITY METRICS
-                # --------------------------------------
-
-                st.subheader("Research Quality Overview")
-
-                col1, col2, col3 = st.columns(3)
-
-                with col1:
-
-                    st.metric(
-                        "Evidence Validation Score",
-                        f"{quality_score}%"
-                    )
-
-                with col2:
-
-                    st.metric(
-                        "Total Claims",
-                        total_claims
-                    )
-
-                with col3:
-
-                    st.metric(
-                        "Validated Claims",
-                        validated_claims
-                    )
-
-                st.progress(quality_score / 100)
-
-                st.caption(
-                    "This score measures whether evidence excerpts "
-                    "and source URLs match the original search results. "
-                    "It does not guarantee factual correctness."
-                )
-
-                # --------------------------------------
-                # 10. VERIFICATION SUMMARY
-                # --------------------------------------
-
-                st.subheader("Verification Summary")
-
-                st.write(
-                    f"""
-                    - **Supported:** {status_counts["SUPPORTED"]}
-                    - **Partially Supported:** {status_counts["PARTIALLY SUPPORTED"]}
-                    - **Contradicted:** {status_counts["CONTRADICTED"]}
-                    - **Insufficient Evidence:** {status_counts["INSUFFICIENT EVIDENCE"]}
-                    """
-                )
-
-                st.info(
-                    "The summary above is calculated from individual "
-                    "claim statuses, rather than relying on the AI-generated summary."
-                )
-
-                # --------------------------------------
-                # 11. CLAIM-WISE VERIFICATION
-                # --------------------------------------
-
-                st.divider()
-
-                st.header("📋 Claim-wise Verification")
-
-                for index, claim in enumerate(claims, start=1):
-
-                    status = claim.get(
-                        "status",
-                        "UNKNOWN"
-                    ).upper()
-
-                    # Status icons
-                    status_icons = {
-                        "SUPPORTED": "✅",
-                        "PARTIALLY SUPPORTED": "🟡",
-                        "CONTRADICTED": "❌",
-                        "INSUFFICIENT EVIDENCE": "⚪"
-                    }
-
-                    icon = status_icons.get(status, "❔")
-
-                    with st.expander(
-                        f"{icon} Claim {index}: {status}"
-                    ):
-
-                        st.markdown("**Claim**")
-
-                        st.write(
-                            claim.get("claim", "Not available")
-                        )
-
-                        st.markdown("**Evidence Excerpt**")
-
-                        excerpt = claim.get(
-                            "evidence_excerpt",
-                            ""
-                        )
-
-                        if excerpt:
-                            st.info(excerpt)
-                        else:
-                            st.warning("No evidence excerpt available.")
-
-                        st.markdown("**Reason**")
-
-                        st.write(
-                            claim.get("reason", "Not available")
-                        )
-
-                        st.markdown("**Source Information**")
-
-                        st.write(
-                            claim.get("source_title", "Unknown source")
-                        )
-
-                        source_url = claim.get("source_url", "")
-
-                        if source_url:
-                            st.markdown(
-                                f"[Open Original Source]({source_url})"
-                            )
-
-                        st.divider()
-
-                        evidence_valid = (
-                            claim.get("evidence_valid") is True
-                        )
-
-                        url_valid = (
-                            claim.get("source_url_valid") is True
-                        )
-
-                        st.write(
-                            "Evidence Excerpt Valid:",
-                            "✅ Yes" if evidence_valid else "❌ No"
-                        )
-
-                        st.write(
-                            "Source URL Valid:",
-                            "✅ Yes" if url_valid else "❌ No"
-                        )
-
-            else:
-
-                st.warning(
-                    "Research report was generated, but verification "
-                    "could not be completed."
-                )
-
+            st.session_state["result"] = {
+                "question": question.strip(),
+                "report": report,
+                "verification": verification
+            }
         except Exception as error:
-
-            st.error(
-                "An error occurred while running ResearchIQ."
-            )
-
+            st.error("An error occurred while running ResearchIQ.")
             st.exception(error)
 
 
 # --------------------------------------------------
-# 12. FOOTER
+# 5. RESULTS
 # --------------------------------------------------
 
+result = st.session_state.get("result")
+
+if result:
+
+    report = result["report"]
+    verification = result["verification"]
+    claims = (verification or {}).get("claims", [])
+
+    st.divider()
+    st.subheader(result["question"])
+
+    if verification:
+
+        counts = {status: 0 for status in STATUS_ICONS}
+
+        for claim in claims:
+            status = claim.get("status", "").upper()
+            if status in counts:
+                counts[status] += 1
+
+        score = verification.get("quality_report", {}).get("quality_score", 0)
+
+        col1, col2, col3, col4 = st.columns(4)
+        col1.metric("Support Score", f"{score}%")
+        col2.metric("✅ Supported", counts["SUPPORTED"])
+        col3.metric("🟡 Partial", counts["PARTIALLY SUPPORTED"])
+        col4.metric(
+            "⚪ Not proven",
+            counts["INSUFFICIENT EVIDENCE"] + counts["CONTRADICTED"]
+        )
+
+        st.progress(min(score / 100, 1.0))
+
+    report_tab, evidence_tab, download_tab = st.tabs(
+        ["📄 Report", "🔎 Evidence", "⬇️ Download"]
+    )
+
+    with report_tab:
+        st.markdown(
+            report.replace("<br>", " · ")
+            .replace("<br/>", " · ")
+            .replace("<br />", " · ")
+        )
+
+    with evidence_tab:
+
+        if not verification:
+            st.warning("Verification could not be completed.")
+
+        else:
+            st.caption(
+                "An AI makes these judgments, so check the original sources."
+            )
+
+            choice = st.selectbox("Show", ["All claims"] + list(STATUS_ICONS))
+
+            for number, claim in enumerate(claims, start=1):
+
+                status = claim.get("status", "UNKNOWN").upper()
+
+                if choice != "All claims" and status != choice:
+                    continue
+
+                icon = STATUS_ICONS.get(status, "❔")
+
+                with st.expander(
+                    f"{icon} Claim {number}: {claim.get('claim', '')}"
+                ):
+                    st.markdown(f"**Status:** {status.title()}")
+                    st.markdown(f"**Reason:** {claim.get('reason', '')}")
+
+                    if claim.get("evidence_excerpt"):
+                        st.markdown("**Evidence passage**")
+                        st.info(claim["evidence_excerpt"])
+                    else:
+                        st.warning("No evidence passage found.")
+
+                    if claim.get("source_url"):
+                        st.link_button(
+                            "Open original source", claim["source_url"]
+                        )
+                        st.caption(claim.get("source_title", ""))
+
+    with download_tab:
+
+        st.download_button(
+            "📝 Download as text",
+            data=report,
+            file_name="researchiq_report.txt",
+            mime="text/plain",
+            on_click="ignore",
+            use_container_width=True
+        )
+
+        try:
+            st.download_button(
+                "📄 Download as PDF",
+                data=make_pdf(result["question"], report, verification),
+                file_name="ResearchIQ_Report.pdf",
+                mime="application/pdf",
+                on_click="ignore",
+                use_container_width=True
+            )
+        except Exception as error:
+            st.error(f"Could not create the PDF: {error}")
+
+
 st.divider()
-
 st.caption(
-    "ResearchIQ | AI-powered research and evidence verification. "
-    "Always review original sources before relying on research findings."
+    "ResearchIQ | Always review original sources before relying on findings."
 )
-

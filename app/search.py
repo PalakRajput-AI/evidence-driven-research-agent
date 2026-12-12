@@ -1,5 +1,5 @@
-
 import requests
+
 from app.config import TAVILY_API_KEY
 
 
@@ -10,20 +10,38 @@ def search_web(query):
 
     url = "https://api.tavily.com/search"
 
+    headers = {"Authorization": f"Bearer {TAVILY_API_KEY}"}
+
     payload = {
-        "api_key": TAVILY_API_KEY,
         "query": query,
-        "search_depth": "basic",
-        "max_results": 5
+        "search_depth": "advanced",
+        "max_results": 5,
+        "include_raw_content": True
     }
 
-    response = requests.post(url, json=payload, timeout=30)
+    response = requests.post(
+        url,
+        headers=headers,
+        json=payload,
+        timeout=60
+    )
 
     response.raise_for_status()
 
     data = response.json()
 
-    return data.get("results", [])
+    results = data.get("results", [])
+
+    # Prefer raw content when available.
+    # Keep original content as a fallback.
+    for result in results:
+
+        raw_content = result.get("raw_content")
+
+        if raw_content and raw_content.strip():
+            result["content"] = raw_content
+
+    return results
 
 
 if __name__ == "__main__":
@@ -35,8 +53,8 @@ if __name__ == "__main__":
     print("\nSEARCH RESULTS\n")
 
     for index, result in enumerate(results, start=1):
+
         print(f"\nResult {index}")
         print("Title:", result.get("title"))
         print("URL:", result.get("url"))
-        print("Content:", result.get("content"))
-        print("-" * 50)
+        print("Content:", result.get("content", "")[:1500])
