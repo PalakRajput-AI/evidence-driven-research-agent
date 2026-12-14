@@ -1,12 +1,12 @@
 import requests
 
-from app.config import TAVILY_API_KEY
+from app.config import TAVILY_API_KEY, KEY_HELP
 
 
 def search_web(query):
 
-    if not TAVILY_API_KEY:
-        raise ValueError("Tavily API key is missing!")
+    if KEY_HELP:
+        raise ValueError(KEY_HELP)
 
     url = "https://api.tavily.com/search"
 
