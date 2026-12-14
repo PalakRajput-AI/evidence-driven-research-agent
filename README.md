@@ -1,5 +1,7 @@
 # ResearchIQ: Evidence-Driven AI Research Agent
 
+**🚀 Live demo:** https://researchiq-evidence.streamlit.app/
+
 ResearchIQ takes a research question, searches the web, writes a structured report and checks the report's key claims against passages from the sources.
 
 ## Features
