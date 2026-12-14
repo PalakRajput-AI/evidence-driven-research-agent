@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import os
 import re
 import html
@@ -692,7 +692,9 @@ def generate_research_pdf(
         )
     )
 
-    generated_time = datetime.now().strftime(
+    india_time = timezone(timedelta(hours=5, minutes=30))
+
+    generated_time = datetime.now(india_time).strftime(
         "%d %B %Y, %I:%M %p"
     )
 

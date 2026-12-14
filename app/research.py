@@ -78,7 +78,8 @@ Instructions:
 2. Use clear and structured headings.
 3. Include important factual findings.
 4. Mention when information is insufficient.
-5. Include relevant source URLs.
+5. Cite sources only as (Source 1). Never put URLs in the text or tables.
+   List all URLs once, in a References section at the end.
 6. Avoid unsupported statistics and claims.
 7. Write a concise report of under 600 words.
 
